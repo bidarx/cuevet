@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cuevet — Interactive Subtitle Linter, Shifter & Converter</title>
+<meta name="description" content="Lint, repair overlaps, shift timestamps, and convert .srt/.vtt subtitles right in your browser or via zero-dependency Python CLI with Turkish UTF-8/cp1254 support.">
+<style>
+  :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #f0883e; --green: #3fb950; --red: #ff7b72; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 36px 20px 64px; }
+  .hero { text-align: center; padding-bottom: 24px; }
+  .hero h1 { font-size: 2.3rem; margin: 8px 0; }
+  .hero p { color: var(--muted); max-width: 680px; margin: 0 auto 20px; }
+  .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn, button { padding: 9px 15px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 1px solid var(--border); color: var(--text); background: var(--card); cursor: pointer; font-size: 0.9rem; }
+  .btn.primary, button.primary { background: #d2691e; border-color: var(--accent); color: #fff; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 22px 0; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  input[type="number"], select { background: #0d1117; color: var(--text); border: 1px solid var(--border); padding: 7px 10px; border-radius: 8px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+  textarea { width: 100%; height: 240px; background: #0d1117; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 0.88rem; }
+  .issues { margin-top: 12px; font-size: 0.9rem; }
+  .issue.err { color: var(--red); }
+  .issue.warn { color: #d29922; }
+  .issue.ok { color: var(--green); font-weight: 600; }
+  .demo { margin: 24px 0; text-align: center; }
+  .demo img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+  footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>cuevet</h1>
+    <p>Zero-dependency <code>.srt</code> / <code>.vtt</code> subtitle linter, encoding-aware converter (UTF-8 &amp; Turkish <code>cp1254</code>), timecode shifter, and overlap fixer. Try it live below—100% in your browser.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/bidarx/cuevet">View on GitHub</a>
+      <a class="btn" href="https://github.com/bidarx/cuevet/releases/latest">Download v0.2.0</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Interactive Subtitle Linter &amp; Converter</h2>
+    <div class="controls">
+      <button id="loadSample">Load Turkish Sample (with overlaps)</button>
+      <label>Shift (ms): <input id="shiftMs" type="number" value="0" style="width:90px"></label>
+      <label><input id="fixOv" type="checkbox" checked> Fix overlaps</label>
+      <select id="outFmt"><option value="vtt">Output: WebVTT (.vtt)</option><option value="srt">Output: SubRip (.srt)</option></select>
+      <button class="primary" id="runBtn">Lint &amp; Convert</button>
+      <button id="copyBtn">Copy Output</button>
+      <button id="dlBtn">Download UTF-8</button>
+    </div>
+    <div class="split">
+      <div><label style="color:var(--muted)">Input (.srt or .vtt)</label><textarea id="inp"></textarea></div>
+      <div><label style="color:var(--muted)">Repaired &amp; Converted Output</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div id="issues" class="issues"></div>
+  </div>
+
+  <div class="demo"><img src="demo.gif" alt="cuevet CLI demo"></div>
+  <footer>MIT Licensed &middot; Built by <a style="color:var(--accent)" href="https://github.com/bidarx">bidarx</a></footer>
+</div>
+<script>
+const TC_RE = /^(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})/;
+const toMs = (h,m,s,ms) => (((+h||0)*3600 + (+m)*60 + (+s))*1000 + (+ms));
+function fmtMs(ms, sep) {
+  ms = Math.max(0, Math.round(ms));
+  const h = Math.floor(ms/3600000); ms %= 3600000;
+  const m = Math.floor(ms/60000); ms %= 60000;
+  const s = Math.floor(ms/1000); const rem = ms % 1000;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}${sep}${String(rem).padStart(3,'0')}`;
+}
+function parseCues(txt) {
+  const blocks = txt.replace(/\r\n/g,'\n').trim().split(/\n{2,}/);
+  const cues = [];
+  for (const b of blocks) {
+    const lines = b.split('\n');
+    if (!lines.length || lines[0].startsWith('WEBVTT')) continue;
+    const ti = lines.findIndex(l => TC_RE.test(l.trim()));
+    if (ti < 0) continue;
+    const m = lines[ti].trim().match(TC_RE);
+    cues.push({ idx: cues.length + 1, start: toMs(m[1],m[2],m[3],m[4]), end: toMs(m[5],m[6],m[7],m[8]), lines: lines.slice(ti+1) });
+  }
+  return cues;
+}
+function run() {
+  const cues = parseCues(document.getElementById('inp').value);
+  const issues = [];
+  let prevEnd = null;
+  for (const c of cues) {
+    if (c.end <= c.start) issues.push(['err', `SUB001 cue #${c.idx}: Non-positive duration`]);
+    if (prevEnd !== null && c.start < prevEnd) issues.push(['err', `SUB002 cue #${c.idx}: Overlaps previous cue by ${prevEnd - c.start}ms`]);
+    const plain = c.lines.join(' ').replace(/<[^>]+>/g,'').trim();
+    const cps = c.end > c.start ? plain.length / ((c.end - c.start)/1000) : 999;
+    if (cps > 20) issues.push(['warn', `SUB003 cue #${c.idx}: Reading speed ${cps.toFixed(1)} CPS exceeds 20.0 CPS`]);
+    for (const ln of c.lines) if (ln.length > 42) issues.push(['warn', `SUB004 cue #${c.idx}: Line length ${ln.length} > 42 chars`]);
+    prevEnd = c.end;
+  }
+  const shift = parseInt(document.getElementById('shiftMs').value || '0', 10);
+  const fixOv = document.getElementById('fixOv').checked;
+  const fixed = cues.map((c,i) => ({ idx: i+1, start: Math.max(0, c.start + shift), end: Math.max(1, c.end + shift), lines: c.lines }));
+  if (fixOv) for (let i=0; i<fixed.length-1; i++) if (fixed[i].end > fixed[i+1].start - 40) fixed[i].end = Math.max(fixed[i].start+1, fixed[i+1].start - 40);
+  const fmt = document.getElementById('outFmt').value;
+  document.getElementById('out').value = fmt === 'vtt'
+    ? 'WEBVTT\n\n' + fixed.map(c => `${fmtMs(c.start,'.')} --> ${fmtMs(c.end,'.')}\n${c.lines.join('\n')}`).join('\n\n') + '\n'
+    : fixed.map((c,i) => `${i+1}\n${fmtMs(c.start,',')} --> ${fmtMs(c.end,',')}\n${c.lines.join('\n')}`).join('\n\n') + '\n';
+  document.getElementById('issues').innerHTML = issues.length
+    ? issues.map(([k,t]) => `<div class="issue ${k}">${t}</div>`).join('')
+    : `<div class="issue ok">PASS: ${cues.length} cue(s) checked, 0 issues found.</div>`;
+}
+document.getElementById('loadSample').onclick = () => {
+  document.getElementById('inp').value = "1\n00:00:01,000 --> 00:00:03,500\nİstanbul'da güneşli bir öğleden sonra.\n\n2\n00:00:03,000 --> 00:00:04,200\nBu satır çakışıyor ve çok hızlı okunması gerekiyor!\n\n3\n00:00:05,000 --> 00:00:07,500\nTemiz UTF-8 altyazı çıktısı hazır.\n";
+  run();
+};
+document.getElementById('runBtn').onclick = run;
+document.getElementById('copyBtn').onclick = () => navigator.clipboard.writeText(document.getElementById('out').value);
+document.getElementById('dlBtn').onclick = () => {
+  const fmt = document.getElementById('outFmt').value;
+  const blob = new Blob([document.getElementById('out').value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `repaired.${fmt}`; a.click();
+};
+document.getElementById('loadSample').click();
+</script>
+</body>
+</html>

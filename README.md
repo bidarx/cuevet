@@ -10,6 +10,12 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Dependencies: None](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](#installation)
 
+<p align="center">
+  <img src="assets/demo.gif" alt="cuevet terminal demo" width="760">
+</p>
+
+**Interactive Browser Demo & Product Site:** https://bidarx.github.io/cuevet/
+
 ## Features
 
 - **Automatic Encoding Detection**: Safely reads `UTF-8`, `UTF-8 BOM`, `UTF-16`, `Windows-1254` (Turkish `ğ, ş, ı, İ, ö, ü, ç`), and `Latin-1`, exporting clean UTF-8.
