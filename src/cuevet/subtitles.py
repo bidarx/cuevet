@@ -104,7 +104,7 @@ def parse_subtitles(text: str) -> list[Cue]:
 
 
 def detect_and_decode(raw: bytes) -> tuple[str, str]:
-    """Decode subtitle bytes with automatic encoding detection (UTF-8, UTF-16, cp1254 Turkish, Latin-1)."""
+    """Decode subtitle bytes with automatic encoding detection (UTF-8, UTF-16, and legacy codepages)."""
     if raw.startswith(b"\xef\xbb\xbf"):
         return raw.decode("utf-8-sig"), "utf-8-sig"
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):

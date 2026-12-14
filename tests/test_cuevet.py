@@ -1,4 +1,4 @@
-"""Unit and CLI tests for cuevet v0.2.0 (Turkish UTF-8/cp1254, batch, preview, overwrite guard)."""
+"""Unit and CLI tests for cuevet (universal Unicode/UTF-8, legacy encodings, batch, preview, overwrite guard)."""
 
 from __future__ import annotations
 
@@ -39,22 +39,24 @@ class TestCueVet(unittest.TestCase):
         self.assertTrue(vtt.startswith("WEBVTT"))
         self.assertEqual(parse_subtitles(vtt)[0].plain_text, "Hello world!")
 
-    def test_turkish_cp1254_and_utf8_encoding_detection(self) -> None:
-        tr_text = "1\n00:00:01,000 --> 00:00:04,000\nİstanbul'da güneşli bir öğleden sonra, şarkılar çalıyor.\n"
-        cp1254_file = self.root / "tr_cp1254.srt"
-        cp1254_file.write_bytes(tr_text.encode("cp1254"))
+    def test_unicode_utf8_and_legacy_encoding_detection(self) -> None:
+        # Multilingual Unicode sample (accents, diacritics, CJK) for UTF-8 verification
+        utf8_sample = "1\n00:00:01,000 --> 00:00:04,000\nCafé résumé naïve — 日本語 & global UTF-8.\n"
+        utf8_file = self.root / "unicode_utf8.srt"
+        utf8_file.write_text(utf8_sample, encoding="utf-8")
 
-        cues, enc = load_subtitles_with_encoding(cp1254_file)
-        self.assertEqual(enc, "cp1254")
-        self.assertIn("İstanbul", cues[0].plain_text)
-        self.assertIn("öğleden", cues[0].plain_text)
-        self.assertIn("şarkılar", cues[0].plain_text)
+        cues_u, enc_u = load_subtitles_with_encoding(utf8_file)
+        self.assertEqual(enc_u, "utf-8")
+        self.assertIn("Café", cues_u[0].plain_text)
+        self.assertIn("日本語", cues_u[0].plain_text)
 
-        utf8_file = self.root / "tr_utf8.srt"
-        utf8_file.write_text(tr_text, encoding="utf-8")
-        cues2, enc2 = load_subtitles_with_encoding(utf8_file)
-        self.assertEqual(enc2, "utf-8")
-        self.assertEqual(cues2[0].plain_text, cues[0].plain_text)
+        # Legacy single-byte encoding fallback verification (cp1254 bytes decoded cleanly)
+        legacy_text = "1\n00:00:01,000 --> 00:00:04,000\nInternational diacritics: \u011f \u015f \u0131 \u0130 \u00f6 \u00fc \u00e7.\n"
+        legacy_file = self.root / "legacy_cp1254.srt"
+        legacy_file.write_bytes(legacy_text.encode("cp1254"))
+        cues_l, enc_l = load_subtitles_with_encoding(legacy_file)
+        self.assertEqual(enc_l, "cp1254")
+        self.assertIn("\u011f \u015f \u0131", cues_l[0].plain_text)
 
     def test_lint_rules_and_transform(self) -> None:
         bad_srt = (
@@ -78,8 +80,8 @@ class TestCueVet(unittest.TestCase):
         in_dir.mkdir()
         src = in_dir / "ep1.srt"
         src.write_text(
-            "1\n00:00:01,000 --> 00:00:03,000\nMerhaba dünya!\n\n"
-            "2\n00:00:02,500 --> 00:00:04,500\nÇakışan altyazı.\n",
+            "1\n00:00:01,000 --> 00:00:03,000\nHello global editors!\n\n"
+            "2\n00:00:02,500 --> 00:00:04,500\nOverlapping subtitle cue.\n",
             encoding="utf-8",
         )
 
@@ -100,7 +102,7 @@ class TestCueVet(unittest.TestCase):
         with redirect_stdout(buf_prev):
             code_prev = main(["preview", str(converted)])
         self.assertEqual(code_prev, 0)
-        self.assertIn("Merhaba dünya!", buf_prev.getvalue())
+        self.assertIn("Hello global editors!", buf_prev.getvalue())
 
         buf_stats = io.StringIO()
         with redirect_stdout(buf_stats):

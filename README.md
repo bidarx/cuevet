@@ -4,7 +4,7 @@
 
 # cuevet
 
-> Zero-dependency `.srt`/`.vtt` subtitle linter, encoding-aware batch converter (UTF-8 & Turkish `cp1254`), FPS shifter, overlap fixer, previewer, and optional dark-mode GUI.
+> Zero-dependency `.srt`/`.vtt` subtitle linter, encoding-aware batch converter with universal Unicode and UTF-8 support, FPS shifter, overlap fixer, previewer, and optional dark-mode GUI.
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -18,11 +18,11 @@
 
 ## Features
 
-- **Automatic Encoding Detection**: Safely reads `UTF-8`, `UTF-8 BOM`, `UTF-16`, `Windows-1254` (Turkish `ğ, ş, ı, İ, ö, ü, ç`), and `Latin-1`, exporting clean UTF-8.
+- **Universal Unicode and UTF-8 Support**: Automatically detects `UTF-8`, `UTF-8 BOM`, `UTF-16`, and common legacy single-byte encodings (`cp1254`, `cp1252`, `latin-1`), exporting clean, normalized UTF-8 across international languages and scripts.
 - **Non-Destructive Exports**: Never overwrites original subtitle files unless `--in-place` is explicitly passed.
-- **Quality Linter (`cuevet lint`)**: `SUB001`–`SUB006` (duration, overlaps, CPS, line length, line count, empty cues).
-- **Batch Processing (`cuevet batch`)**: Convert & repair an entire folder into a new output directory.
-- **Terminal Preview (`cuevet preview`)** & **Optional Dark-Mode GUI (`cuevet --gui`)**.
+- **Quality Linter (`cuevet lint`)**: `SUB001`–`SUB006` (duration, overlaps, reading speed CPS, line length, line count, empty cues).
+- **Batch Processing (`cuevet batch`)**: Convert and repair an entire folder into a separate output directory.
+- **Terminal Preview (`cuevet preview`)** and **Optional Dark-Mode GUI (`cuevet --gui`)**.
 
 ## Quick Start
 

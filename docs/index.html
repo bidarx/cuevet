@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cuevet — Interactive Subtitle Linter, Shifter & Converter</title>
-<meta name="description" content="Lint, repair overlaps, shift timestamps, and convert .srt/.vtt subtitles right in your browser or via zero-dependency Python CLI with Turkish UTF-8/cp1254 support.">
+<title>cuevet — Interactive Subtitle Linter, Shifter &amp; Converter</title>
+<meta name="description" content="Lint, repair overlaps, shift timestamps, and convert .srt/.vtt subtitles in your browser or via zero-dependency Python CLI with universal Unicode and UTF-8 support.">
+<meta property="og:title" content="cuevet — Zero-Dependency Subtitle Linter &amp; Converter">
+<meta property="og:description" content="Universal Unicode and UTF-8 subtitle linter, overlap fixer, FPS timecode shifter, and .srt/.vtt converter with an interactive browser demo.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bidarx.github.io/cuevet/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #f0883e; --green: #3fb950; --red: #ff7b72; }
   * { box-sizing: border-box; }
@@ -32,37 +37,37 @@
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="hero">
+<main class="wrap">
+  <header class="hero">
     <h1>cuevet</h1>
-    <p>Zero-dependency <code>.srt</code> / <code>.vtt</code> subtitle linter, encoding-aware converter (UTF-8 &amp; Turkish <code>cp1254</code>), timecode shifter, and overlap fixer. Try it live below—100% in your browser.</p>
-    <div class="btns">
+    <p>Zero-dependency <code>.srt</code> / <code>.vtt</code> subtitle linter, encoding-aware converter with universal Unicode and UTF-8 support, timecode shifter, and overlap fixer. Try it live below—100% client-side in your browser.</p>
+    <nav class="btns" aria-label="Project links">
       <a class="btn primary" href="https://github.com/bidarx/cuevet">View on GitHub</a>
       <a class="btn" href="https://github.com/bidarx/cuevet/releases/latest">Download v0.2.0</a>
-    </div>
-  </div>
+    </nav>
+  </header>
 
-  <div class="panel">
+  <section class="panel" aria-label="Interactive subtitle linter and converter">
     <h2 style="margin-top:0">Interactive Subtitle Linter &amp; Converter</h2>
     <div class="controls">
-      <button id="loadSample">Load Turkish Sample (with overlaps)</button>
-      <label>Shift (ms): <input id="shiftMs" type="number" value="0" style="width:90px"></label>
+      <button id="loadSample" type="button">Load Sample Subtitles (with overlaps)</button>
+      <label for="shiftMs">Shift (ms): <input id="shiftMs" type="number" value="0" style="width:90px" aria-label="Timecode shift in milliseconds"></label>
       <label><input id="fixOv" type="checkbox" checked> Fix overlaps</label>
-      <select id="outFmt"><option value="vtt">Output: WebVTT (.vtt)</option><option value="srt">Output: SubRip (.srt)</option></select>
-      <button class="primary" id="runBtn">Lint &amp; Convert</button>
-      <button id="copyBtn">Copy Output</button>
-      <button id="dlBtn">Download UTF-8</button>
+      <select id="outFmt" aria-label="Output subtitle format"><option value="vtt">Output: WebVTT (.vtt)</option><option value="srt">Output: SubRip (.srt)</option></select>
+      <button class="primary" id="runBtn" type="button">Lint &amp; Convert</button>
+      <button id="copyBtn" type="button">Copy Output</button>
+      <button id="dlBtn" type="button">Download UTF-8</button>
     </div>
     <div class="split">
-      <div><label style="color:var(--muted)">Input (.srt or .vtt)</label><textarea id="inp"></textarea></div>
-      <div><label style="color:var(--muted)">Repaired &amp; Converted Output</label><textarea id="out" readonly></textarea></div>
+      <div><label for="inp" style="color:var(--muted)">Input (.srt or .vtt)</label><textarea id="inp"></textarea></div>
+      <div><label for="out" style="color:var(--muted)">Repaired &amp; Converted Output</label><textarea id="out" readonly></textarea></div>
     </div>
-    <div id="issues" class="issues"></div>
-  </div>
+    <div id="issues" class="issues" role="status" aria-live="polite"></div>
+  </section>
 
-  <div class="demo"><img src="demo.gif" alt="cuevet CLI demo"></div>
-  <footer>MIT Licensed &middot; Built by <a style="color:var(--accent)" href="https://github.com/bidarx">bidarx</a></footer>
-</div>
+  <section class="demo" aria-label="CLI demonstration"><img src="demo.gif" alt="cuevet command-line demonstration"></section>
+  <footer>MIT Licensed &middot; Open-source project by <a style="color:var(--accent)" href="https://github.com/bidarx">bidarx</a></footer>
+</main>
 <script>
 const TC_RE = /^(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})/;
 const toMs = (h,m,s,ms) => (((+h||0)*3600 + (+m)*60 + (+s))*1000 + (+ms));
@@ -112,7 +117,7 @@ function run() {
     : `<div class="issue ok">PASS: ${cues.length} cue(s) checked, 0 issues found.</div>`;
 }
 document.getElementById('loadSample').onclick = () => {
-  document.getElementById('inp').value = "1\n00:00:01,000 --> 00:00:03,500\nİstanbul'da güneşli bir öğleden sonra.\n\n2\n00:00:03,000 --> 00:00:04,200\nBu satır çakışıyor ve çok hızlı okunması gerekiyor!\n\n3\n00:00:05,000 --> 00:00:07,500\nTemiz UTF-8 altyazı çıktısı hazır.\n";
+  document.getElementById('inp').value = "1\n00:00:01,000 --> 00:00:03,500\nWelcome to the international subtitle demo.\n\n2\n00:00:03,000 --> 00:00:04,200\nThis cue overlaps and exceeds the reading speed limit!\n\n3\n00:00:05,000 --> 00:00:07,500\nClean UTF-8 output preserves Unicode: Café · 日本語.\n";
   run();
 };
 document.getElementById('runBtn').onclick = run;
