@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cuevet"
-version = "0.1.0"
-description = "Zero-dependency subtitle (.srt/.vtt) linter, FPS timecode shifter, overlap fixer, and converter CLI."
+version = "0.2.0"
+description = "Zero-dependency subtitle (.srt/.vtt) linter, encoding-aware batch converter, FPS shifter, overlap fixer, and optional GUI."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

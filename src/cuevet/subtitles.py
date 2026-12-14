@@ -103,8 +103,43 @@ def parse_subtitles(text: str) -> list[Cue]:
     return cues
 
 
+def detect_and_decode(raw: bytes) -> tuple[str, str]:
+    """Decode subtitle bytes with automatic encoding detection (UTF-8, UTF-16, cp1254 Turkish, Latin-1)."""
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw.decode("utf-8-sig"), "utf-8-sig"
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16"), "utf-16"
+    for enc in ("utf-8", "cp1254", "cp1252", "latin-1"):
+        try:
+            return raw.decode(enc), enc
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace"), "utf-8-replace"
+
+
+def load_subtitles_with_encoding(path: str | Path) -> tuple[list[Cue], str]:
+    """Load subtitles and return (cues, detected_encoding)."""
+    raw = Path(path).read_bytes()
+    text, encoding = detect_and_decode(raw)
+    return parse_subtitles(text), encoding
+
+
 def load_subtitles(path: str | Path) -> list[Cue]:
-    return parse_subtitles(Path(path).read_text(encoding="utf-8-sig"))
+    cues, _ = load_subtitles_with_encoding(path)
+    return cues
+
+
+def format_preview(cues: list[Cue], limit: int = 12) -> str:
+    """Format a compact terminal preview of cues with timecodes and reading speed."""
+    lines: list[str] = []
+    for cue in cues[:limit]:
+        tc = f"{format_ms(cue.start_ms, sep='.')} --> {format_ms(cue.end_ms, sep='.')}"
+        cps_str = f"{cue.cps:.1f} CPS" if cue.duration_ms > 0 else "INVALID"
+        snippet = cue.plain_text.replace("\n", " / ")
+        lines.append(f"#{cue.index:<4} [{tc}] ({cps_str:>9})  {snippet}")
+    if len(cues) > limit:
+        lines.append(f"... ({len(cues) - limit} more cue(s))")
+    return "\n".join(lines)
 
 
 def lint_cues(

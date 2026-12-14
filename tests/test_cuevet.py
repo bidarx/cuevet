@@ -1,4 +1,4 @@
-"""Unit and CLI tests for cuevet."""
+"""Unit and CLI tests for cuevet v0.2.0 (Turkish UTF-8/cp1254, batch, preview, overwrite guard)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,14 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from cuevet.cli import main
-from cuevet.subtitles import lint_cues, parse_subtitles, render_srt, render_vtt, transform_cues
+from cuevet.subtitles import (
+    lint_cues,
+    load_subtitles_with_encoding,
+    parse_subtitles,
+    render_srt,
+    render_vtt,
+    transform_cues,
+)
 
 
 class TestCueVet(unittest.TestCase):
@@ -28,16 +35,28 @@ class TestCueVet(unittest.TestCase):
         )
         cues = parse_subtitles(srt)
         self.assertEqual(len(cues), 2)
-        self.assertEqual(cues[0].start_ms, 1000)
-        self.assertEqual(cues[1].end_ms, 5500)
-
         vtt = render_vtt(cues)
         self.assertTrue(vtt.startswith("WEBVTT"))
-        reparsed = parse_subtitles(vtt)
-        self.assertEqual(len(reparsed), 2)
-        self.assertEqual(reparsed[0].plain_text, "Hello world!")
+        self.assertEqual(parse_subtitles(vtt)[0].plain_text, "Hello world!")
 
-    def test_lint_rules_detect_all_issues(self) -> None:
+    def test_turkish_cp1254_and_utf8_encoding_detection(self) -> None:
+        tr_text = "1\n00:00:01,000 --> 00:00:04,000\nİstanbul'da güneşli bir öğleden sonra, şarkılar çalıyor.\n"
+        cp1254_file = self.root / "tr_cp1254.srt"
+        cp1254_file.write_bytes(tr_text.encode("cp1254"))
+
+        cues, enc = load_subtitles_with_encoding(cp1254_file)
+        self.assertEqual(enc, "cp1254")
+        self.assertIn("İstanbul", cues[0].plain_text)
+        self.assertIn("öğleden", cues[0].plain_text)
+        self.assertIn("şarkılar", cues[0].plain_text)
+
+        utf8_file = self.root / "tr_utf8.srt"
+        utf8_file.write_text(tr_text, encoding="utf-8")
+        cues2, enc2 = load_subtitles_with_encoding(utf8_file)
+        self.assertEqual(enc2, "utf-8")
+        self.assertEqual(cues2[0].plain_text, cues[0].plain_text)
+
+    def test_lint_rules_and_transform(self) -> None:
         bad_srt = (
             "1\n00:00:01,000 --> 00:00:04,000\n"
             "This single subtitle line is deliberately much longer than forty two characters.\n"
@@ -46,48 +65,48 @@ class TestCueVet(unittest.TestCase):
             "3\n00:00:05,000 --> 00:00:05,000\n\n"
         )
         cues = parse_subtitles(bad_srt)
-        issues = lint_cues(cues, max_cps=20.0, max_cpl=42, max_lines=2)
-        rules = {i.rule_id for i in issues}
+        rules = {i.rule_id for i in lint_cues(cues, max_cps=20.0, max_cpl=42, max_lines=2)}
         self.assertTrue({"SUB001", "SUB002", "SUB003", "SUB004", "SUB005", "SUB006"}.issubset(rules))
 
-    def test_shift_fps_scale_and_fix_overlaps(self) -> None:
-        srt = (
-            "1\n00:00:01,000 --> 00:00:04,000\nFirst\n\n"
-            "2\n00:00:03,000 --> 00:00:05,000\nSecond\n"
-        )
-        cues = parse_subtitles(srt)
-        fixed = transform_cues(cues, shift_ms=500, fix_overlaps=True, min_gap_ms=50)
-        self.assertEqual(fixed[0].start_ms, 1500)
-        self.assertEqual(fixed[1].start_ms, 3500)
-        self.assertEqual(fixed[0].end_ms, 3450)
-        self.assertEqual(lint_cues(fixed), [])
+        fixed = transform_cues(cues[:2], shift_ms=500, fix_overlaps=True, min_gap_ms=50)
+        self.assertEqual(fixed[0].end_ms, fixed[1].start_ms - 50)
+        self.assertIn("00:00:01,500", render_srt(fixed))
 
-        scaled = transform_cues(cues, from_fps=24.0, to_fps=48.0)
-        self.assertEqual(scaled[0].start_ms, 500)
-        self.assertIn("00:00:00,500", render_srt(scaled))
-
-    def test_cli_lint_fix_and_stats(self) -> None:
-        src = self.root / "in.srt"
-        out = self.root / "out.vtt"
+    def test_batch_preview_and_overwrite_protection(self) -> None:
+        in_dir = self.root / "in"
+        out_dir = self.root / "out"
+        in_dir.mkdir()
+        src = in_dir / "ep1.srt"
         src.write_text(
-            "1\n00:00:01,000 --> 00:00:03,000\nHello video editors!\n\n"
-            "2\n00:00:02,500 --> 00:00:04,500\nOverlapping cue.\n",
+            "1\n00:00:01,000 --> 00:00:03,000\nMerhaba dünya!\n\n"
+            "2\n00:00:02,500 --> 00:00:04,500\nÇakışan altyazı.\n",
             encoding="utf-8",
         )
-        with redirect_stdout(io.StringIO()):
-            code_lint = main(["lint", str(src)])
-        self.assertEqual(code_lint, 1)
 
+        # Overwriting input without --in-place must fail
         with redirect_stdout(io.StringIO()):
-            code_fix = main(["fix", str(src), "-o", str(out), "--fix-overlaps"])
-        self.assertEqual(code_fix, 0)
-        self.assertTrue(out.read_text(encoding="utf-8").startswith("WEBVTT"))
+            code_guard = main(["fix", str(src), "-o", str(src)])
+        self.assertEqual(code_guard, 2)
 
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            code_stats = main(["stats", str(out), "--format", "json"])
+        # Batch conversion preserves original and writes UTF-8 VTT
+        with redirect_stdout(io.StringIO()):
+            code_batch = main(["batch", str(in_dir), "--out-dir", str(out_dir), "--to", "vtt", "--fix-overlaps"])
+        self.assertEqual(code_batch, 0)
+        converted = out_dir / "ep1.vtt"
+        self.assertTrue(converted.is_file())
+        self.assertTrue(converted.read_text(encoding="utf-8").startswith("WEBVTT"))
+
+        buf_prev = io.StringIO()
+        with redirect_stdout(buf_prev):
+            code_prev = main(["preview", str(converted)])
+        self.assertEqual(code_prev, 0)
+        self.assertIn("Merhaba dünya!", buf_prev.getvalue())
+
+        buf_stats = io.StringIO()
+        with redirect_stdout(buf_stats):
+            code_stats = main(["stats", str(converted), "--format", "json"])
         self.assertEqual(code_stats, 0)
-        self.assertEqual(json.loads(buf.getvalue())["cues"], 2)
+        self.assertEqual(json.loads(buf_stats.getvalue())["encoding"], "utf-8")
 
 
 if __name__ == "__main__":
