@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cuevet"
+version = "0.1.0"
+description = "Zero-dependency subtitle (.srt/.vtt) linter, FPS timecode shifter, overlap fixer, and converter CLI."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Bidar", email = "bidarx@users.noreply.github.com"}
+]
+keywords = ["subtitles", "srt", "vtt", "video-editing", "timecode", "linter", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = []
+
+[project.scripts]
+cuevet = "cuevet.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/bidarx/cuevet"
+Repository = "https://github.com/bidarx/cuevet"
+
+[tool.setuptools.packages.find]
+where = ["src"]
