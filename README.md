@@ -35,6 +35,10 @@ cuevet batch ./subs_in --out-dir ./subs_out --to vtt --fix-overlaps
 cuevet --gui
 ```
 
+## Verify repaired subtitles before delivery
+
+Export to a separate file first. Check the first and last cues against the source video and sample dialogue around scene cuts. A constant timing offset differs from progressive drift caused by a frame-rate mismatch; verify synchronization across the full runtime before applying a batch correction.
+
 ## Known Limitations
 - Complex ASS/SSA styling tags and positioning overrides are out of scope (focused on clean `.srt` and `.vtt` workflows).
 
