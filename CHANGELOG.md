@@ -1,4 +1,11 @@
-# Changelog
+﻿# Changelog
+
+## [0.2.1] - 2026-12-16
+### Fixed
+- Added strict validation for paired positive --from-fps / --to-fps and non-negative --min-gap-ms.
+- Fixed crash on truncated/odd-byte UTF-16 BOM subtitle files.
+- Fixed SUB006 empty-cue detection when lines contain empty HTML tags (e.g. <i></i>).
+- Configured uff, mypy --strict, and optional [dev] dependencies (zero runtime dependencies preserved).
 
 ## [0.2.0] - 2026-12-14
 ### Added
