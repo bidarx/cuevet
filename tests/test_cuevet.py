@@ -110,6 +110,31 @@ class TestCueVet(unittest.TestCase):
         self.assertEqual(code_stats, 0)
         self.assertEqual(json.loads(buf_stats.getvalue())["encoding"], "utf-8")
 
+    def test_edge_cases_fps_validation_empty_html_tag_and_corrupt_utf16(self) -> None:
+        # 1. Cue containing only empty HTML tags must trigger SUB006
+        cues = parse_subtitles("1\n00:00:01,000 --> 00:00:03,000\n<i></i>\n")
+        self.assertIn("SUB006", {i.rule_id for i in lint_cues(cues)})
+
+        # 2. Mismatched or non-positive FPS values must raise ValueError
+        with self.assertRaises(ValueError):
+            transform_cues(cues, from_fps=23.976)
+        with self.assertRaises(ValueError):
+            transform_cues(cues, from_fps=24.0, to_fps=0.0)
+        with self.assertRaises(ValueError):
+            transform_cues(cues, min_gap_ms=-5)
+
+        # 3. 23.976 -> 25.0 fps scaling precision check (10000ms * 23.976 / 25.0 = 9590ms)
+        sample = parse_subtitles("1\n00:00:10,000 --> 00:00:20,000\nSync check\n")
+        scaled = transform_cues(sample, from_fps=23.976, to_fps=25.0)
+        self.assertEqual(scaled[0].start_ms, 9590)
+        self.assertEqual(scaled[0].end_ms, 19181)
+
+        # 4. Truncated odd-byte UTF-16 BOM file must not crash
+        odd_utf16 = self.root / "odd_utf16.srt"
+        odd_utf16.write_bytes(b"\xff\xfeA")
+        cues_odd, _ = load_subtitles_with_encoding(odd_utf16)
+        self.assertEqual(cues_odd, [])
+
 
 if __name__ == "__main__":
     unittest.main()

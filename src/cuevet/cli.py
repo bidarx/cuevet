@@ -128,14 +128,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         if in_path == out_path and not args.in_place:
             print("Error: Output path matches input file. Use a different -o path or pass --in-place.", file=sys.stderr)
             return 2
-        transformed = transform_cues(
-            cues,
-            shift_ms=args.shift_ms,
-            from_fps=args.from_fps,
-            to_fps=args.to_fps,
-            fix_overlaps=args.fix_overlaps,
-            min_gap_ms=args.min_gap_ms,
-        )
+        try:
+            transformed = transform_cues(
+                cues,
+                shift_ms=args.shift_ms,
+                from_fps=args.from_fps,
+                to_fps=args.to_fps,
+                fix_overlaps=args.fix_overlaps,
+                min_gap_ms=args.min_gap_ms,
+            )
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
         fmt = args.to or ("vtt" if out_path.suffix.lower() == ".vtt" else "srt")
         rendered = render_vtt(transformed) if fmt == "vtt" else render_srt(transformed)
         out_path.write_text(rendered, encoding="utf-8")

@@ -106,9 +106,15 @@ def parse_subtitles(text: str) -> list[Cue]:
 def detect_and_decode(raw: bytes) -> tuple[str, str]:
     """Decode subtitle bytes with automatic encoding detection (UTF-8, UTF-16, and legacy codepages)."""
     if raw.startswith(b"\xef\xbb\xbf"):
-        return raw.decode("utf-8-sig"), "utf-8-sig"
+        try:
+            return raw.decode("utf-8-sig"), "utf-8-sig"
+        except UnicodeDecodeError:
+            pass
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return raw.decode("utf-16"), "utf-16"
+        try:
+            return raw.decode("utf-16"), "utf-16"
+        except UnicodeDecodeError:
+            pass
     for enc in ("utf-8", "cp1254", "cp1252", "latin-1"):
         try:
             return raw.decode(enc), enc
@@ -174,7 +180,11 @@ def lint_cues(
                 )
             )
 
-        non_empty = [HTML_TAG_RE.sub("", ln).strip() for ln in cue.lines if ln.strip()]
+        non_empty = [
+            cleaned
+            for ln in cue.lines
+            if (cleaned := HTML_TAG_RE.sub("", ln).strip())
+        ]
         if not non_empty:
             issues.append(SubtitleIssue("SUB006", "warning", cue.index, "Cue text is empty."))
         else:
@@ -222,7 +232,16 @@ def transform_cues(
     min_gap_ms: int = 40,
 ) -> list[Cue]:
     """Return a new list of shifted, FPS-scaled, overlap-repaired, re-indexed cues."""
-    scale = (from_fps / to_fps) if (from_fps and to_fps) else 1.0
+    if (from_fps is None) != (to_fps is None):
+        raise ValueError("Both --from-fps and --to-fps must be provided together.")
+    if from_fps is not None and to_fps is not None:
+        if from_fps <= 0 or to_fps <= 0:
+            raise ValueError("Frame rates (--from-fps and --to-fps) must be positive numbers.")
+        scale = from_fps / to_fps
+    else:
+        scale = 1.0
+    if min_gap_ms < 0:
+        raise ValueError("min_gap_ms must be >= 0.")
     updated: list[Cue] = []
 
     for idx, cue in enumerate(cues, start=1):
