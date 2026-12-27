@@ -46,6 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fix.add_argument("--fix-overlaps", action="store_true", help="Trim overlapping cue end times cleanly.")
     p_fix.add_argument("--min-gap-ms", type=int, default=40, help="Minimum gap between cues when fixing overlaps.")
     p_fix.add_argument("--to", choices=("srt", "vtt"), default=None, help="Force output format.")
+    p_fix.add_argument("--strip-html", action="store_true", help="Remove inline i, b, and font formatting tags during export.")
 
     p_batch = sub.add_parser("batch", help="Batch convert/repair all .srt/.vtt files in a folder into a new output directory.")
     p_batch.add_argument("input_dir", help="Input directory containing subtitle files.")
@@ -53,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_batch.add_argument("--to", choices=("srt", "vtt"), required=True, help="Target format.")
     p_batch.add_argument("--shift-ms", type=int, default=0)
     p_batch.add_argument("--fix-overlaps", action="store_true")
+    p_batch.add_argument("--strip-html", action="store_true", help="Remove inline i, b, and font formatting tags during export.")
 
     p_prev = sub.add_parser("preview", help="Preview parsed cues with timestamps and CPS.")
     p_prev.add_argument("file", help="Path to subtitle file.")
@@ -94,7 +96,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         for src in files:
             cues, _ = load_subtitles_with_encoding(src)
-            updated = transform_cues(cues, shift_ms=args.shift_ms, fix_overlaps=args.fix_overlaps)
+            updated = transform_cues(
+                cues, shift_ms=args.shift_ms, fix_overlaps=args.fix_overlaps, strip_html=args.strip_html
+            )
             rendered = render_vtt(updated) if args.to == "vtt" else render_srt(updated)
             dest = out_dir / f"{src.stem}.{args.to}"
             dest.write_text(rendered, encoding="utf-8")
@@ -136,6 +140,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 to_fps=args.to_fps,
                 fix_overlaps=args.fix_overlaps,
                 min_gap_ms=args.min_gap_ms,
+                strip_html=args.strip_html,
             )
         except ValueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
