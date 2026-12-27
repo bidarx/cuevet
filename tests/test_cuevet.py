@@ -110,6 +110,61 @@ class TestCueVet(unittest.TestCase):
         self.assertEqual(code_stats, 0)
         self.assertEqual(json.loads(buf_stats.getvalue())["encoding"], "utf-8")
 
+    def test_strip_html_fix_and_batch_exports(self) -> None:
+        text = (
+            '<i>안녕 <B>世界</B></i> <font color="red">café</font>\n'
+            '<font title="x>y">¡Hola!</font> <3 <unknown>stay</unknown>'
+        )
+        plain = ['안녕 世界 café', '¡Hola! <3 <unknown>stay</unknown>']
+        for input_fmt in ('srt', 'vtt'):
+            with self.subTest(input_fmt=input_fmt):
+                in_dir = self.root / input_fmt
+                in_dir.mkdir()
+                src = in_dir / f'styled.{input_fmt}'
+                raw = (
+                    f'1\n00:00:01,000 --> 00:00:02,000\n{text}\n'
+                    if input_fmt == 'srt'
+                    else f'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n{text}\n'
+                ).encode('utf-8')
+                src.write_bytes(raw)
+                for output_fmt in ('srt', 'vtt'):
+                    for strip in (False, True):
+                        for command in ('fix', 'batch'):
+                            with self.subTest(output_fmt=output_fmt, strip=strip, command=command):
+                                out_dir = self.root / f'{input_fmt}-{output_fmt}-{strip}-{command}'
+                                out_dir.mkdir()
+                                output = out_dir / f'styled.{output_fmt}'
+                                args = (
+                                    ['fix', str(src), '-o', str(output)]
+                                    if command == 'fix'
+                                    else ['batch', str(in_dir), '--out-dir', str(out_dir), '--to', output_fmt]
+                                )
+                                if strip:
+                                    args.append('--strip-html')
+                                with redirect_stdout(io.StringIO()):
+                                    self.assertEqual(main(args), 0)
+                                cues, encoding = load_subtitles_with_encoding(output)
+                                self.assertEqual(encoding, 'utf-8')
+                                self.assertEqual(len(cues), 1)
+                                self.assertEqual((cues[0].start_ms, cues[0].end_ms), (1000, 2000))
+                                self.assertEqual(cues[0].lines, plain if strip else text.splitlines())
+                                self.assertEqual(src.read_bytes(), raw)
+
+    def test_strip_html_does_not_split_or_mutate_cue(self) -> None:
+        original = parse_subtitles(
+            '1\n00:00:01,000 --> 00:00:02,000\n<i>첫 줄</i>\n<b></b>\n마지막 줄\n\n'
+            '2\n00:00:03,000 --> 00:00:04,000\n<i></i>\n'
+        )
+        transformed = transform_cues(original, shift_ms=100, strip_html=True)
+        self.assertEqual(original[0].lines, ['<i>첫 줄</i>', '<b></b>', '마지막 줄'])
+        self.assertEqual(transformed[0].lines, ['첫 줄', '마지막 줄'])
+        self.assertEqual(transformed[1].lines, [])
+        for rendered in (render_srt(transformed), render_vtt(transformed)):
+            parsed = parse_subtitles(rendered)
+            self.assertEqual(len(parsed), 2)
+            self.assertEqual(parsed[0].lines, ['첫 줄', '마지막 줄'])
+            self.assertEqual([(c.start_ms, c.end_ms) for c in parsed], [(1100, 2100), (3100, 4100)])
+
     def test_edge_cases_fps_validation_empty_html_tag_and_corrupt_utf16(self) -> None:
         # 1. Cue containing only empty HTML tags must trigger SUB006
         cues = parse_subtitles("1\n00:00:01,000 --> 00:00:03,000\n<i></i>\n")

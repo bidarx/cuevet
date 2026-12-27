@@ -32,8 +32,11 @@ cuevet lint episode01.srt
 cuevet preview episode01.srt --limit 15
 cuevet fix episode01.srt -o episode01_fixed.vtt --shift-ms 250 --fix-overlaps
 cuevet batch ./subs_in --out-dir ./subs_out --to vtt --fix-overlaps
+cuevet fix styled.srt -o plain.srt --strip-html
 cuevet --gui
 ```
+
+`--strip-html` is available on `fix` and `batch`. It removes inline `<i>`, `<b>`, and `<font>` formatting tags while preserving dialogue, Unicode text, and cue timing. Omit it to keep existing formatting.
 
 ## Verify repaired subtitles before delivery
 

@@ -11,6 +11,11 @@ TIMECODE_LINE_RE = re.compile(
     r"^(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})"
 )
 HTML_TAG_RE = re.compile(r"<[^>]+>")
+# Match only the supported formatting tags, including quoted font attributes.
+EXPORT_TAG_RE = re.compile(
+    r"""</?(?:i|b|font)(?=[\s>])(?:[^<>"']|"[^"]*"|'[^']*')*>""",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -230,8 +235,9 @@ def transform_cues(
     to_fps: float | None = None,
     fix_overlaps: bool = False,
     min_gap_ms: int = 40,
+    strip_html: bool = False,
 ) -> list[Cue]:
-    """Return a new list of shifted, FPS-scaled, overlap-repaired, re-indexed cues."""
+    """Return new cues with timing repairs and optional formatting-tag removal."""
     if (from_fps is None) != (to_fps is None):
         raise ValueError("Both --from-fps and --to-fps must be provided together.")
     if from_fps is not None and to_fps is not None:
@@ -247,7 +253,15 @@ def transform_cues(
     for idx, cue in enumerate(cues, start=1):
         start = max(0, int(round(cue.start_ms * scale)) + shift_ms)
         end = max(start + 1, int(round(cue.end_ms * scale)) + shift_ms)
-        updated.append(Cue(index=idx, start_ms=start, end_ms=end, lines=list(cue.lines)))
+        lines = list(cue.lines)
+        if strip_html:
+            # Formatting-only lines must not introduce an empty cue separator.
+            lines = [
+                cleaned
+                for line in lines
+                if (cleaned := EXPORT_TAG_RE.sub("", line)).strip() or cleaned == line
+            ]
+        updated.append(Cue(index=idx, start_ms=start, end_ms=end, lines=lines))
 
     if fix_overlaps and len(updated) > 1:
         for i in range(len(updated) - 1):
