@@ -75,7 +75,7 @@ def parse_subtitles(text: str) -> list[Cue]:
         if not raw_lines:
             continue
         first = raw_lines[0].strip()
-        if first.startswith(("WEBVTT", "NOTE", "STYLE", "REGION")):
+        if first in ("STYLE", "REGION") or re.match(r"^(WEBVTT|NOTE)(?:[ \t]|$)", first):
             continue
 
         tc_line_idx = None
