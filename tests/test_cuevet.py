@@ -28,6 +28,13 @@ class TestCueVet(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
+    def test_long_timecodes_round_trip_in_both_formats(self) -> None:
+        cues = parse_subtitles("99:59:59,500 --> 99:59:59,900\nEnd")
+        shifted = transform_cues(cues, shift_ms=600)
+        for render in (render_srt, render_vtt):
+            with self.subTest(format=render.__name__):
+                self.assertEqual(parse_subtitles(render(shifted)), shifted)
+
     def test_parse_srt_and_vtt(self) -> None:
         srt = (
             "1\n00:00:01,000 --> 00:00:03,000\nHello world!\n\n"
