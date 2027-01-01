@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -235,7 +236,7 @@ def transform_cues(
     if (from_fps is None) != (to_fps is None):
         raise ValueError("Both --from-fps and --to-fps must be provided together.")
     if from_fps is not None and to_fps is not None:
-        if from_fps <= 0 or to_fps <= 0:
+        if not all(math.isfinite(rate) and rate > 0 for rate in (from_fps, to_fps)):
             raise ValueError("Frame rates (--from-fps and --to-fps) must be positive numbers.")
         scale = from_fps / to_fps
     else:
