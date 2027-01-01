@@ -58,6 +58,14 @@ class TestCueVet(unittest.TestCase):
         self.assertEqual(enc_l, "cp1254")
         self.assertIn("\u011f \u015f \u0131", cues_l[0].plain_text)
 
+    def test_non_finite_frame_rates(self) -> None:
+        cues = parse_subtitles("00:01.000 --> 00:02.000\nCaption")
+        for rate in (float("inf"), float("nan")):
+            for source, target in ((rate, 25.0), (25.0, rate)):
+                with self.subTest(source=source, target=target):
+                    with self.assertRaisesRegex(ValueError, "Frame rates"):
+                        transform_cues(cues, from_fps=source, to_fps=target)
+
     def test_lint_rules_and_transform(self) -> None:
         bad_srt = (
             "1\n00:00:01,000 --> 00:00:04,000\n"
