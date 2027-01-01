@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 TIMECODE_LINE_RE = re.compile(
-    r"^(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{3})"
+    r"^(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})"
 )
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 
