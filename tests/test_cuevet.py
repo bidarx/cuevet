@@ -39,6 +39,16 @@ class TestCueVet(unittest.TestCase):
         self.assertTrue(vtt.startswith("WEBVTT"))
         self.assertEqual(parse_subtitles(vtt)[0].plain_text, "Hello world!")
 
+    def test_identifier_prefixes_are_not_metadata(self) -> None:
+        timing = "00:01.000 --> 00:02.000"
+        for identifier in ("NOTEBOOK", "REGION-2", "STYLE42", "WEBVTT-1"):
+            with self.subTest(identifier=identifier):
+                text = (
+                    f"WEBVTT Example\n\nNOTE comment\n{timing}\nIgnore\n\n"
+                    f"{identifier}\n{timing}\nKeep\n"
+                )
+                self.assertEqual([c.plain_text for c in parse_subtitles(text)], ["Keep"])
+
     def test_unicode_utf8_and_legacy_encoding_detection(self) -> None:
         # Multilingual Unicode sample (accents, diacritics, CJK) for UTF-8 verification
         utf8_sample = "1\n00:00:01,000 --> 00:00:04,000\nCafé résumé naïve — 日本語 & global UTF-8.\n"
